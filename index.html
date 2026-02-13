@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ISS Telemetry Command Center</title>
+    <style>
+        body {
+            background-color: #0d1117; 
+            color: #c9d1d9; 
+            font-family: 'Courier New', Courier, monospace;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            color: #e6edf3;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-shadow: 0 0 10px rgba(88, 166, 255, 0.5);
+            margin-bottom: 30px;
+        }
+
+        /* Nieuwe Command Center Layout */
+        .command-center {
+            display: flex;
+            gap: 50px; /* Ruimte tussen de camera en de tank */
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap; /* Zorgt dat het netjes schaalt op kleine schermen */
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        /* De Camera Box (Links) */
+        .camera-feed {
+            flex: 2; /* Neemt meer ruimte in dan de tank */
+            min-width: 500px;
+            aspect-ratio: 16/9;
+            border: 2px solid #30363d;
+            border-radius: 8px;
+            background-color: #000;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.8);
+            position: relative;
+        }
+        
+        .camera-feed iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            border-radius: 8px;
+        }
+        
+        .camera-label {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: rgba(255, 0, 0, 0.8);
+            color: white;
+            padding: 4px 10px;
+            font-size: 0.9em;
+            font-weight: bold;
+            border-radius: 4px;
+            animation: blink-red 2s infinite;
+            z-index: 10; /* Zorgt dat het label over de video ligt */
+        }
+
+        /* De Telemetrie Box (Rechts) */
+        .telemetry-box {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: #161b22;
+            padding: 30px;
+            border-radius: 12px;
+            border: 1px solid #30363d;
+            box-shadow: 0 0 15px rgba(0,0,0,0.5);
+            min-width: 300px;
+        }
+
+        .tank-container {
+            width: 150px;
+            height: 300px;
+            border: 4px solid #58a6ff; 
+            border-radius: 10px;
+            position: relative;
+            background-color: #0d1117;
+            margin: 20px 0;
+            overflow: hidden; 
+            box-shadow: 0 0 15px rgba(88, 166, 255, 0.3);
+        }
+
+        .tank-fill {
+            width: 100%;
+            height: 50%;
+            background-color: #e3b341; 
+            position: absolute;
+            bottom: 0;
+            transition: height 1s ease-in-out, background-color 0.5s; 
+        }
+
+        .percentage {
+            font-size: 3em;
+            font-weight: bold;
+            color: #e3b341;
+            margin: 10px 0;
+        }
+
+        .status {
+            font-size: 0.8em;
+            color: #8b949e;
+            text-align: center;
+            max-width: 250px;
+        }
+
+        /* Knipperende animatie voor 90% */
+        @keyframes blink-red {
+            0% { background-color: #ff4d4d; box-shadow: 0 0 20px #ff4d4d; }
+            50% { background-color: #cc0000; box-shadow: 0 0 5px #cc0000; }
+            100% { background-color: #ff4d4d; box-shadow: 0 0 20px #ff4d4d; }
+        }
+
+        .danger-mode {
+            animation: blink-red 1s infinite;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🚀 ISS Command Center</h1>
+    
+    <div class="command-center">
+        <div class="camera-feed">
+            <div class="camera-label">🔴 LIVE REC</div>
+            <iframe width="560" height="315" src="https://www.youtube.com/embed/vytmBNhc9ig?si=DLDm3ddfuEh8u7it" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+        </div>
+
+        <div class="telemetry-box">
+            <h2 style="margin:0; font-size: 1.2em; color: #8b949e; text-transform: uppercase;">Node 3 - Urine Tank</h2>
+            <div class="tank-container">
+                <div class="tank-fill" id="water-level"></div>
+            </div>
+            <div class="percentage" id="percentage-text">--%</div>
+            <div class="status" id="status-text">Systeem offline... Wachten op data.</div>
+        </div>
+    </div>
+
+    <script>
+        async function fetchTankData() {
+            try {
+                const response = await fetch('api.php');
+                const data = await response.json();
+
+                const waterLevel = document.getElementById('water-level');
+                const percentageText = document.getElementById('percentage-text');
+                const statusText = document.getElementById('status-text');
+
+                const currentLevel = data.level; 
+                
+                waterLevel.style.height = currentLevel + '%';
+                percentageText.innerText = currentLevel + '%';
+                statusText.innerText = 'Laatste update: ' + data.time + ' | Bron: ' + data.status;
+
+                // Alarm bij 90% of hoger
+                if (currentLevel >= 90) {
+                    waterLevel.classList.add('danger-mode');
+                    statusText.innerHTML = '🚨 WAARSCHUWING: TANK BIJNA VOL! 🚨<br>' + statusText.innerText;
+                    statusText.style.color = '#ff4d4d';
+                    
+                    let audio = new Audio('https://actions.google.com/sounds/v1/alarms/beep_short.ogg');
+                    audio.play().catch(e => console.log("Audio block. Klik ergens in het scherm!"));
+                } else {
+                    waterLevel.classList.remove('danger-mode');
+                    waterLevel.style.backgroundColor = '#e3b341';
+                    statusText.style.color = '#8b949e';
+                }
+            } catch (error) {
+                console.error("Fout bij ophalen data:", error);
+                document.getElementById('status-text').innerText = "Verbinding verbroken!";
+            }
+        }
+
+        fetchTankData();
+        setInterval(fetchTankData, 3000);
+    </script>
+</body>
+</html>
